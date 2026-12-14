@@ -1,0 +1,148 @@
+{
+  "info": {
+    "_postman_id": "d98db3c7-8360-46c9-b191-34a0bcc2fa8c",
+    "name": "Medicare User Service",
+    "description": "Local development collection. Profile GET/PUT use the configured demo UUID without a token. The local-only POST creates a profile record (not an auth account) and stores both userId (UUID) and patientId (formatted number) for later requests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8082" },
+    { "key": "userId", "value": "00000000-0000-0000-0000-000000000001" },
+    { "key": "patientId", "value": "2026000000000" },
+    { "key": "internalApiKey", "value": "local-dev-internal-api-key" }
+  ],
+  "item": [
+    {
+      "name": "Add patient profile (local testing)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"phoneNumber\": \"9458126283\",\n  \"dateOfBirth\": \"1990-04-15\",\n  \"gender\": \"FEMALE\",\n  \"city\": \"Bengaluru\",\n  \"lat\": 12.9716,\n  \"lng\": 77.5946\n}"
+        },
+        "url": "{{baseUrl}}/api/patients"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Patient profile is created', function () {",
+              "  pm.response.to.have.status(201);",
+              "  const data = pm.response.json().data;",
+              "  pm.expect(data.userId).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+              "  pm.expect(data.patientId).to.match(/^\\d{13}$/);",
+              "  pm.collectionVariables.set('userId', data.userId);",
+              "  pm.collectionVariables.set('patientId', data.patientId);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get my patient profile",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-Demo-User-Id", "value": "{{userId}}" }
+        ],
+        "url": "{{baseUrl}}/api/patients/me/profile"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Returns profile', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().data.userId).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+              "  const data = pm.response.json().data;",
+              "  pm.expect(data.patientId === null || /^\\d{13}$/.test(data.patientId)).to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update my patient profile",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "X-Demo-User-Id", "value": "{{userId}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"dateOfBirth\": \"1990-04-15\",\n  \"phoneNumber\": \"+91-9876543210\",\n  \"gender\": \"FEMALE\",\n  \"addressLine1\": \"12 Example Road\",\n  \"addressLine2\": \"Apartment 4\",\n  \"city\": \"Bengaluru\",\n  \"state\": \"Karnataka\",\n  \"postalCode\": \"560001\",\n  \"country\": \"India\",\n  \"emergencyContactName\": \"Example Contact\",\n  \"emergencyContactPhone\": \"+91-9876543211\",\n  \"lat\": 12.9716,\n  \"lng\": 77.5946\n}"
+        },
+        "url": "{{baseUrl}}/api/patients/me/profile"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Profile is updated', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().data.lat).to.be.a('number');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject a half coordinate pair",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "X-Demo-User-Id", "value": "{{userId}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"lat\": 12.9716\n}"
+        },
+        "url": "{{baseUrl}}/api/patients/me/profile"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Half coordinate pair is rejected', function () {",
+              "  pm.response.to.have.status(400);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get patient location (internal)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-Api-Key", "value": "{{internalApiKey}}" }
+        ],
+        "url": "{{baseUrl}}/api/internal/patients/{{userId}}/location"
+      }
+    },
+    {
+      "name": "Health check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/actuator/health"
+      }
+    }
+  ]
+}

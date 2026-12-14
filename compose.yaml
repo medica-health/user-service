@@ -1,0 +1,39 @@
+services:
+  user-service:
+    build: .
+    ports:
+      - "127.0.0.1:8082:8082"
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-cdac_db}
+      DB_USERNAME: ${POSTGRES_USER:-postgres}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      JWT_SECRET: ${JWT_SECRET:-local-only-insecure-jwt-secret-change-me-32}
+      JWT_ISSUER: ${JWT_ISSUER:-cdac-auth}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-cdac-api}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-local-dev-internal-api-key}
+      APP_AUTHENTICATION_REQUIRED: ${APP_AUTHENTICATION_REQUIRED:-false}
+      DEV_USER_ID: ${DEV_USER_ID:-00000000-0000-0000-0000-000000000001}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgis/postgis:16-3.5
+    ports:
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cdac_db}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
